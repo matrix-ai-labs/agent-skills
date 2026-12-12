@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate skills and scan for sensitive data
+        run: python3 scripts/validate_skills.py
+
+      - name: Lint install.sh
+        run: |
+          bash -n scripts/install.sh
+          shellcheck scripts/install.sh
+
+      - name: Test install.sh (install, idempotency, protection, uninstall)
+        run: |
+          set -euo pipefail
+          T="$(mktemp -d)/skills"
+          ./scripts/install.sh --target "$T/"
+          ./scripts/install.sh --target "$T"
+          test -L "$T/doc-driven-iterate"
+          test -f "$T/doc-driven-iterate/SKILL.md"
+          mkdir -p "$T/protected" && ln -s /tmp "$T/foreign"
+          ./scripts/install.sh --uninstall --target "$T"
+          test ! -e "$T/doc-driven-iterate"
+          test -d "$T/protected" && test -L "$T/foreign"
+          ./scripts/install.sh --uninstall --target "$T/missing"
+          test ! -e "$T/missing"
+          if ./scripts/install.sh --target 2>/dev/null; then exit 1; fi
