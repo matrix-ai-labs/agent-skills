@@ -1,75 +1,80 @@
 # agent-skills
 
-[English](README.en.md) | 简体中文
+English | [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/matrix-ai-labs/agent-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/matrix-ai-labs/agent-skills/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-面向工程实践的开源 Agent Skills 集合。每个 Skill 都遵循 [Agent Skills 开放规范](https://agentskills.io)
-（`skills/<name>/SKILL.md`，YAML frontmatter + Markdown 工作流），可用于 Antigravity、Claude Code、Cursor 等支持 Skills 的 Coding Agent。
+A curated, engineering-focused collection of open-source Agent Skills. Every skill
+follows the [Agent Skills open specification](https://agentskills.io)
+(`skills/<name>/SKILL.md`, YAML frontmatter + Markdown workflow) and works with
+skill-aware coding agents such as Antigravity, Claude Code, and Cursor.
 
-- **一处维护，多机同步**：`git pull` 即可更新本机所有已安装的 Skill。
-- **只收录高信噪比流程**：每个 Skill 解决一个真实、高频、可验证的工程问题。
-- **零运行时依赖**：只需 Bash、Git 和 Python 3 标准库。
+- **Maintain once, sync everywhere**: `git pull` updates every installed skill.
+- **High signal only**: each skill solves a real, frequent, verifiable engineering problem.
+- **Zero runtime dependencies**: Bash, Git, and the Python 3 standard library.
 
 ## Skills
 
-| Skill | 说明 |
+| Skill | Description |
 | --- | --- |
-| [`deep-research`](skills/deep-research/SKILL.md) | 基于一手资料（代码、规范、官方文档、公开网页）调研技术问题，输出带引用和置信度的报告，并以有限次数的循环逐项复核直至收敛；只调研，不改代码。 |
-| [`doc-driven-iterate`](skills/doc-driven-iterate/SKILL.md) | 按计划或规范文档修改代码，跑通项目全量检查，并以有限次数的循环逐行复核改动、保持代码与文档一致；适合在 `deep-research` 产出方案之后执行。 |
+| [`deep-research`](skills/deep-research/SKILL.md) | Research a technical question against primary sources (code, specs, official docs, public web), write a cited report with confidence labels, and re-verify it in a bounded loop until it converges. Research only; never edits code. |
+| [`doc-driven-iterate`](skills/doc-driven-iterate/SKILL.md) | Implement code changes from a plan or spec, pass the project's full check suite, and re-review the diff in a bounded loop while keeping code and doc in sync. Pairs with `deep-research`, which produces the plan. |
 
-## 安装
+## Installation
 
-### 方式 A：一键安装（[skills.sh](https://skills.sh) 生态）
+### Option A: One-line install ([skills.sh](https://skills.sh) ecosystem)
 
 ```bash
 npx skills add matrix-ai-labs/agent-skills
-# 只安装单个 Skill
+# Install a single skill
 npx skills add matrix-ai-labs/agent-skills --skill doc-driven-iterate
 ```
 
-### 方式 B：Git 克隆 + 软链接（推荐个人多机同步）
+### Option B: Git clone + symlinks (recommended for multi-machine sync)
 
 ```bash
 git clone https://github.com/matrix-ai-labs/agent-skills.git
 cd agent-skills
-./scripts/install.sh            # 默认链接到 ~/.gemini/config/skills（Antigravity）
+./scripts/install.sh            # links into ~/.gemini/config/skills (Antigravity) by default
 ```
 
-其它 Agent 用 `--target` 指定目录：
+Use `--target` for other agents:
 
-| Agent | 命令 |
+| Agent | Command |
 | --- | --- |
-| Antigravity（默认） | `./scripts/install.sh` |
+| Antigravity (default) | `./scripts/install.sh` |
 | Claude Code | `./scripts/install.sh --target ~/.claude/skills` |
 | Cursor | `./scripts/install.sh --target ~/.cursor/skills` |
-| 项目级共享 | `./scripts/install.sh --target <your-repo>/.agents/skills` |
+| Project-level | `./scripts/install.sh --target <your-repo>/.agents/skills` |
 
-`install.sh` 是幂等的：已存在的非软链接目录、或指向其它位置的同名软链接都会被跳过，绝不覆盖你的数据。
+`install.sh` is idempotent: existing real directories and same-name symlinks that
+point elsewhere are skipped, so your data is never overwritten.
 
-**更新**：`git pull`（软链接自动指向最新内容，下一轮对话生效）。
-**卸载**：`./scripts/install.sh --uninstall [--target <dir>]`（只删除指向本仓库的软链接）。
+**Update**: `git pull` (symlinks always point at the latest content).
+**Uninstall**: `./scripts/install.sh --uninstall [--target <dir>]` (removes only symlinks pointing into this repo).
 
-## 使用示例
+## Usage examples
 
-安装后直接用自然语言描述任务，Agent 会按需加载对应 Skill：
+After installing, describe the task in natural language and the agent loads the skill on demand:
 
-- **深度调研**：「请调研项目依赖的第三方 SDK 是否需要升级到最新版本，对照官方文档和代码写一份本地报告，每分钟复核一次，共 10 次。」
-- **按文档改代码**：「请按 `@plan.md` 修改代码并跑通全量测试，每分钟逐行复核 `git diff` 并同步更新文档，保持设计简单可靠，迭代 10 次后退出。」
+- **Deep research**: "Research whether our third-party SDKs need upgrading, compare the code with the official docs, write a local report, and re-verify it every minute for 10 iterations."
+- **Implement from a doc**: "Implement `@plan.md`, make all tests pass, review `git diff` line by line every minute while keeping the doc in sync, keep the design simple and reliable, and stop after 10 iterations."
 
-## 参与贡献
+## Contributing
 
-欢迎提交 Issue 和 PR，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。提交前在本地运行：
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and run this before submitting:
 
 ```bash
 python3 scripts/validate_skills.py
 ```
 
-## 安全
+## Security
 
-本项目公开发布，严禁提交任何个人信息、设备信息、本机绝对路径、凭证或其它项目内容。安全问题请参阅 [SECURITY.md](SECURITY.md)。
+This is a public project: never commit personal information, device information,
+machine-local absolute paths, credentials, or content from other projects. See
+[SECURITY.md](SECURITY.md) to report a vulnerability.
 
-## 许可证
+## License
 
 [MIT](LICENSE)

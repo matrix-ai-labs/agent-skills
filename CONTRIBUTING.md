@@ -27,7 +27,7 @@ correct, and safe to publish.
    into `references/`, `scripts/`, or `assets/` inside the skill directory and
    link it with relative paths.
 4. Write instructions that are concrete and verifiable. Avoid vague prompts.
-5. Add a row to the skills table in both `README.md` and `README.en.md`, and an
+5. Add a row to the skills table in both `README.md` and `README.zh-CN.md`, and an
    entry under `[Unreleased]` in `CHANGELOG.md`.
 
 ## Pull request checklist
