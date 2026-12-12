@@ -1,108 +1,131 @@
 ---
 name: doc-driven-iterate
 description: >-
-  Audit code against latest docs or implement doc-driven code changes with a
-  scheduled iterative verification loop. Use when the user asks to verify code
-  and docs step by step and refine changes/docs periodically until converged.
+  Implements code changes specified by a plan or spec document, verifies them
+  with the project's full check suite, then reviews the diff and keeps code and
+  doc in sync through a bounded iterative loop. Use when the user asks to change
+  code according to a doc and refine it iteratively. For research or audits
+  without code changes, use deep-research.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
-# Doc-Driven Implementation & Iterative Verification
+# Doc-Driven Implementation
 
-Use this skill to carry out high-rigor, doc-driven audits or code modifications
-followed by a time-boxed iterative verification loop.
+Turn a plan or spec document into a verified code change, then re-review the
+diff in a bounded loop until code and doc agree and nothing material is left to
+fix.
 
-## Core Principles
+## When to use
 
-1. **Correctness first**: Verify every claim, API signature, file path, line
-   number, error code, and command against the real codebase and latest official
-   documentation (or installed SDK headers / specs). Never guess.
-2. **Keep it simple and reliable**: Prefer minimal, readable, reversible
-   changes. Remove redundancy and avoid over-engineering.
-3. **Information security (mandatory for open-source / shared repos)**:
-   - Never commit or log personal info, device identifiers, machine-local
-     absolute paths (such as `/Users/<username>`), credentials, tokens, signing
-     team IDs, private keys, or content from unrelated projects.
-   - Review `git status` and `git diff` line by line after every edit (or
-     inspect all modified files directly if working outside a git repo).
-4. **Explicit release/commit gate**: Never run `git commit`, `git push`, tag, or
-   package publish unless the user explicitly approves.
+- "Implement `plan.md`", "change the code according to this doc", or "apply
+  these recommendations".
+- Any request to modify code from a document and keep refining the change and
+  the doc N times.
 
-## Step 1: Determine Scope & Document Location
+Do **not** use it for research, audits, or reports that should not touch code;
+use `deep-research` for those. A typical flow is `deep-research` to produce the
+plan, then this skill to implement it.
 
-Identify three inputs from the user's request (use sensible defaults if omitted):
+## Inputs
 
-- **Mode**:
-  - `audit-doc`: Audit the codebase against official docs and write/update the
-    target doc without editing project code.
-  - `implement-and-verify`: Modify code according to the target doc, run full
-    verification, and iteratively inspect `git diff` while keeping the doc
-    synchronized.
-- **Target document location (generalized)**:
-  - If the user references an existing file inside the git repository (e.g.
-    `docs/plan.md`), update that file in place and include it in line-by-line
-    `git diff` security checks.
-  - If the user asks for a standalone local/private doc (not tracked in git) or
-    references an external/artifact path, keep it outside the git working tree
-    so `git status` stays clean.
-- **Iteration schedule**: Default to `1 minute` interval (`* * * * *`), `10`
-  iterations (`MaxIterations: 10`), unless the user specifies another cadence.
+Resolve these before starting. Ask only if a missing input blocks the work;
+otherwise apply the default and state it.
 
-## Step 2: Execute Primary Pass
+| Input | Default |
+| --- | --- |
+| Target doc | Required. The plan, spec, or report that defines the change |
+| Verification suite | Discovered from CI config first, then README, Makefile, or package scripts |
+| Iterations `N` and cadence | `N = 10`, every 1 minute |
 
-### In `audit-doc` mode
+## Rules
 
-1. Read the relevant codebase files line by line.
-2. Cross-check APIs, error codes, deprecation notes, and constraints against
-   installed dependency headers/specs and latest public official documentation.
-3. Write or update the target doc with concrete findings, exact file/line
-   references, and minimal, reliable remediation steps.
+1. **Code and doc must agree.** The doc is the contract. If an item is wrong,
+   outdated, or unsafe, fix the doc first with evidence, then the code. Never
+   silently diverge.
+2. **Evidence over memory.** Confirm APIs, versions, and defaults against the
+   installed dependencies, official docs, or command output before relying on
+   them.
+3. **Smallest correct change.** Implement only what the doc requires. No drive-by
+   refactors, renames, or new dependencies unless the doc calls for them.
+4. **Verify, don't assume.** A change is done only when the project's checks
+   pass. Restore unrelated files that tools modify as a side effect.
+5. **Information security.** Never commit or log personal or device
+   information, machine-local absolute paths, credentials, tokens, signing team
+   IDs, private keys, or content from unrelated projects. Review `git status`
+   and `git diff` line by line after every edit.
+6. **Approval gate.** Never commit, push, tag, or publish without the user's
+   explicit approval.
 
-### In `implement-and-verify` mode
+## Workflow
 
-1. Read the target doc completely and confirm each actionable item against the
-   latest repository state.
-2. Implement only the scoped, minimal changes required by the doc.
-3. Run the project's verification suite (formatter, static analyzer/linter, unit
-   tests, build check, and sensitive-pattern scan).
-4. Restore any unintended tool-generated mutations to unrelated files.
-5. Update the target doc with implementation status and verified results.
+### 1. Plan
 
-## Step 3: Schedule Iterative Check-and-Refine Loop
+Read the whole doc and turn it into a checklist of actionable items. Check each
+item against the current code: mark it `todo`, `already done`, or `needs doc
+fix`, with evidence.
 
-If the host agent provides a bounded recurring scheduler tool (for example,
-Antigravity's `schedule` with `IsDaemon: false`, `MaxIterations: <N>`,
-`CronExpression: "* * * * *"` or user-specified cadence), use it to drive the
-loop. Otherwise, execute `<N>` focused sequential verification passes so the
-skill works reliably across any agent runtime.
+### 2. Discover the verification suite
 
-Each iteration must:
+Find the exact commands the project uses (formatter, linter or analyzer, tests,
+build, and any sensitive-data scan). CI configuration is the source of truth.
+Run them once before editing to record the baseline.
 
-1. **Pick a concrete verification slice** (do not rubber-stamp):
-   - Cross-check specific sections of the doc against the actual code and
-     `git diff` (paths, line numbers, API names, edge cases, concurrency, error
-     handling, redaction/privacy).
-   - Verify whether any part of the code or doc can be simplified without losing
-     reliability.
-2. **Fix and re-verify immediately**:
-   - In `implement-and-verify` mode, if a bug, edge case, or doc-code drift is
-     found, fix the code and/or update the doc immediately and re-run the
-     relevant test/build command.
-   - In `audit-doc` mode, refine the doc directly whenever a factual correction
-     or simplification is found.
-3. **Run safety & cleanliness check**:
-   - Confirm `git status` contains only expected files and no sensitive patterns
-     were introduced in code or docs.
-4. **Record progress concisely**:
-   - For working plans or audit docs, append a single-line entry under the doc's
-     iteration log (`Iteration k/N`) summarizing what was verified or refined;
-     for permanent project docs (e.g., `README.md` or formal specs), keep
-     temporary iteration logs in chat unless the user asks to record them in-file.
-   - Keep each user update brief (2–4 bullet points).
-5. **Final iteration (`N/N`)**:
-   - Perform an end-to-end consistency check (all referenced paths exist, zero
-     sensitive matches, tests/lint green, doc concise and bloat-free).
-   - Summarize the final state and wait for user approval before any commit,
-     push, or release.
+### 3. Implement
+
+Work item by item. After each item, run the checks relevant to it and fix
+failures before moving on.
+
+### 4. Verify and record
+
+Run the full suite, restore unintended side-effect changes, and update the doc:
+each item's status and the evidence that it works.
+
+### 5. Iterative review loop
+
+Drive the loop with the host's bounded recurring scheduler when available
+(for example, a non-daemon cron job every minute with `MaxIterations: N`).
+Otherwise, run `N` sequential passes in the current session.
+
+Each pass `k` of `N`:
+
+1. **Pick one lens**, rotating in this order; the last pass is always lens 6:
+   1. *Spec conformance*: compare the diff with every doc item; nothing missing,
+      nothing extra.
+   2. *Edge cases*: error handling, concurrency, empty and boundary inputs,
+      platform differences.
+   3. *Simplicity*: can the diff be smaller or clearer without losing
+      reliability?
+   4. *Regression*: run the full suite and any affected builds.
+   5. *Security and hygiene*: line-by-line diff review, `git status`, and the
+      sensitive-data scan.
+   6. *End-to-end*: doc and code agree, every check is green, and the doc is
+      concise.
+2. **Verify with fresh tool calls.** Re-reading your own summary is not
+   evidence.
+3. **Change code or doc only for material improvements**, then re-run the
+   affected checks. If nothing material is found, log "no material change".
+   Never invent edits to show progress.
+4. **Log one line** in the doc's iteration log:
+   `k/N · lens · what was verified · what changed`. For permanent docs such as
+   a README or a formal spec, keep this log in chat unless asked otherwise.
+5. **Update the user** in at most three bullets.
+
+Stop after `N` passes. If the user asked to continue "until confirmed", stop
+early once two consecutive passes make no material change, still capped at `N`.
+
+### 6. Deliver
+
+Report what changed (files and a one-line summary each), the verification
+results, any doc corrections, and open decisions. Then wait for approval before
+committing.
+
+## Anti-patterns
+
+- Implementing what the doc should have said instead of what it says, without
+  fixing the doc.
+- Declaring success without running the project's own checks.
+- Passes that say "looks good" without new tool calls.
+- Leaving tool-generated changes in unrelated files.
+- Growing the diff beyond the doc's scope.
