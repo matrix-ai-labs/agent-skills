@@ -39,7 +39,7 @@ otherwise apply the default and state it.
 | Research question and scope | Restate the request as 1–3 answerable questions |
 | Acceptance criteria | Quality bars the user names (e.g. "simple and reliable", "highest open-source standard"), copied verbatim |
 | Report location | A standalone file outside the project's version control; edit in place if the user names an existing path |
-| Iterations `N` and cadence | `N = 10`, every 1 minute (default: early stop after `≥ 3` passes; fixed `N` if specified) |
+| Iterations `N` and cadence | `N = 10`, 1 second between passes (default: early stop after `≥ 3` passes; fixed `N` if specified) |
 
 ## Rules
 
@@ -93,13 +93,19 @@ confidence, and a concrete recommendation with a way to verify it.
 ### 4. Iterative verification loop
 
 **Execution:**
-- If the host provides a bounded recurring scheduler tool (for example, a
-  non-daemon 1-minute cron job with `MaxIterations: N`), you **must** schedule
-  the loop, end the turn, and run one pass per trigger. Do not substitute a
-  single collapsed pass.
-- Only if no scheduler tool is available in the host, run distinct sequential
-  passes in the current session, with fresh tool calls and a separate log line
-  for each pass `1/N` … `N/N` (never merge multiple passes into one).
+- If the host provides a timer or scheduler tool, you **must** use it to
+  enforce a separate turn per pass — do not substitute a single collapsed pass:
+  - **Default (1-second) or sub-minute cadence:** schedule a one-shot timer
+    (e.g., `DurationSeconds: 1`) for the next pass and end the turn. At the end
+    of pass `k`, if stopping criteria are not yet met, schedule pass `k + 1`
+    the same way.
+  - **Minute-level cadence (or cron-only hosts):** schedule a non-daemon
+    recurring cron job with `MaxIterations: N`, end the turn, and run one pass
+    per trigger.
+- Only if no timer or scheduler tool is available in the host, run distinct
+  sequential passes in the current session, with fresh tool calls and a
+  separate log line for each pass `1/N` … `N/N` (never merge multiple passes
+  into one).
 
 Each pass `k` of `N`:
 
@@ -128,8 +134,8 @@ Each pass `k` of `N`:
   or stop early once at least `min(3, N)` passes have run, two consecutive
   passes make no material change, and the final pass is *End-to-end* (if the
   triggering pass was not *End-to-end*, run *End-to-end* next and stop if it
-  also makes no material change, still capped at `N`). Cancel any remaining
-  scheduled job when stopping early.
+  also makes no material change, still capped at `N`). If using a recurring
+  job, cancel any remaining triggers when stopping early.
 - **Explicit fixed count (e.g., "10 iterations", without "until confirmed"):**
   run all `N` passes without early stopping; pass `N` is always *End-to-end*.
 

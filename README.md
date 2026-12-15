@@ -58,8 +58,8 @@ point elsewhere are skipped, so your data is never overwritten.
 
 After installing, describe the task in natural language and the agent loads the skill on demand:
 
-- **Deep research**: "Research whether our third-party SDKs need upgrading, compare the code with the official docs, write a local report, and re-verify it every minute for 10 iterations."
-- **Implement from a doc**: "Implement `@plan.md`, make all tests pass, review `git diff` line by line every minute while keeping the doc in sync, keep the design simple and reliable, and stop after 10 iterations."
+- **Deep research**: "Research whether our third-party SDKs need upgrading, compare the code with the official docs, write a local report, and re-verify it for 10 iterations."
+- **Implement from a doc**: "Implement `@plan.md`, make all tests pass, review `git diff` line by line while keeping the doc in sync, keep the design simple and reliable, and stop after 10 iterations."
 
 ## Contributing
 
