@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `doc-driven-iterate` v2.1.0 and `deep-research` v1.1.0: add a hard gate
+  forbidding skipping the iterative loop before delivery, require using the
+  host's recurring scheduler when available (and forbid collapsing sequential
+  passes), and allow default early convergence after at least `min(3, N)`
+  passes with two consecutive no-material-change passes and a closing
+  *End-to-end* pass (while running all `N` passes when the user specifies a
+  fixed count).
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

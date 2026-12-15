@@ -8,7 +8,7 @@ description: >-
   document findings. Does not modify project code.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Deep Research
@@ -39,7 +39,7 @@ otherwise apply the default and state it.
 | Research question and scope | Restate the request as 1–3 answerable questions |
 | Acceptance criteria | Quality bars the user names (e.g. "simple and reliable", "highest open-source standard"), copied verbatim |
 | Report location | A standalone file outside the project's version control; edit in place if the user names an existing path |
-| Iterations `N` and cadence | `N = 10`, every 1 minute |
+| Iterations `N` and cadence | `N = 10`, every 1 minute (default: early stop after `≥ 3` passes; fixed `N` if specified) |
 
 ## Rules
 
@@ -61,6 +61,10 @@ otherwise apply the default and state it.
 6. **Information security.** Never put personal or device information,
    machine-local absolute paths, credentials, tokens, or content from unrelated
    projects into the report. Redact command output before quoting it.
+7. **Never skip the verification loop.** Do not jump to Deliver or declare the
+   report final until Step 4 has completed `N` passes or met its early-stop
+   condition — regardless of how short the report is (only an explicit user
+   waiver overrides this).
 
 ## Workflow
 
@@ -88,13 +92,18 @@ confidence, and a concrete recommendation with a way to verify it.
 
 ### 4. Iterative verification loop
 
-Drive the loop with the host's bounded recurring scheduler when available
-(for example, a non-daemon cron job every minute with `MaxIterations: N`).
-Otherwise, run `N` sequential passes in the current session.
+**Execution:**
+- If the host provides a bounded recurring scheduler tool (for example, a
+  non-daemon 1-minute cron job with `MaxIterations: N`), you **must** schedule
+  the loop, end the turn, and run one pass per trigger. Do not substitute a
+  single collapsed pass.
+- Only if no scheduler tool is available in the host, run distinct sequential
+  passes in the current session, with fresh tool calls and a separate log line
+  for each pass `1/N` … `N/N` (never merge multiple passes into one).
 
 Each pass `k` of `N`:
 
-1. **Pick one lens**, rotating in this order; the last pass is always lens 7:
+1. **Pick one lens**, rotating in this order; the closing pass is always lens 7:
    1. *Correctness*: re-verify the highest-impact, lowest-confidence claims
       against primary sources.
    2. *Completeness*: find in-scope areas, edge cases, or failure modes not yet
@@ -114,16 +123,26 @@ Each pass `k` of `N`:
    `k/N · lens · what was verified · what changed`.
 5. **Update the user** in at most three bullets.
 
-Stop after `N` passes. If the user asked to continue "until confirmed", stop
-early once two consecutive passes make no material change, still capped at `N`.
+**Stopping:**
+- **Default (no fixed count given, or "until confirmed"):** stop at `N` passes,
+  or stop early once at least `min(3, N)` passes have run, two consecutive
+  passes make no material change, and the final pass is *End-to-end* (if the
+  triggering pass was not *End-to-end*, run *End-to-end* next and stop if it
+  also makes no material change, still capped at `N`). Cancel any remaining
+  scheduled job when stopping early.
+- **Explicit fixed count (e.g., "10 iterations", without "until confirmed"):**
+  run all `N` passes without early stopping; pass `N` is always *End-to-end*.
 
 ### 5. Deliver
 
-Reply with the answer in two to four sentences, the top findings, any decisions
-the user must make, and a link to the report. Do not restate the whole report.
+Only after Step 4 finishes: reply with the answer in two to four sentences, the
+top findings, any decisions the user must make, and a link to the report. Do
+not restate the whole report.
 
 ## Anti-patterns
 
+- Skipping Step 4 or collapsing multiple passes into one because the report
+  looks short.
 - Passes that say "verified, all good" without new tool calls.
 - Citing memory, or citing blogs for API behavior.
 - A report that grows every pass, or an iteration log longer than the findings.

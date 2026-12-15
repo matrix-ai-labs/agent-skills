@@ -8,7 +8,7 @@ description: >-
   without code changes, use deep-research.
 license: MIT
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Doc-Driven Implementation
@@ -37,7 +37,7 @@ otherwise apply the default and state it.
 | --- | --- |
 | Target doc | Required. The plan, spec, or report that defines the change |
 | Verification suite | Discovered from CI config first, then README, Makefile, or package scripts |
-| Iterations `N` and cadence | `N = 10`, every 1 minute |
+| Iterations `N` and cadence | `N = 10`, every 1 minute (default: early stop after `≥ 3` passes; fixed `N` if specified) |
 
 ## Rules
 
@@ -57,6 +57,10 @@ otherwise apply the default and state it.
    and `git diff` line by line after every edit.
 6. **Approval gate.** Never commit, push, tag, or publish without the user's
    explicit approval.
+7. **Never skip the review loop.** Do not jump to Deliver, declare the task
+   done, or propose commit commands until Step 5 has completed `N` passes or
+   met its early-stop condition — regardless of how small the diff is (only an
+   explicit user waiver overrides this).
 
 ## Workflow
 
@@ -84,13 +88,18 @@ each item's status and the evidence that it works.
 
 ### 5. Iterative review loop
 
-Drive the loop with the host's bounded recurring scheduler when available
-(for example, a non-daemon cron job every minute with `MaxIterations: N`).
-Otherwise, run `N` sequential passes in the current session.
+**Execution:**
+- If the host provides a bounded recurring scheduler tool (for example, a
+  non-daemon 1-minute cron job with `MaxIterations: N`), you **must** schedule
+  the loop, end the turn, and run one pass per trigger. Do not substitute a
+  single collapsed pass.
+- Only if no scheduler tool is available in the host, run distinct sequential
+  passes in the current session, with fresh tool calls and a separate log line
+  for each pass `1/N` … `N/N` (never merge multiple passes into one).
 
 Each pass `k` of `N`:
 
-1. **Pick one lens**, rotating in this order; the last pass is always lens 6:
+1. **Pick one lens**, rotating in this order; the closing pass is always lens 6:
    1. *Spec conformance*: compare the diff with every doc item; nothing missing,
       nothing extra.
    2. *Edge cases*: error handling, concurrency, empty and boundary inputs,
@@ -112,17 +121,26 @@ Each pass `k` of `N`:
    a README or a formal spec, keep this log in chat unless asked otherwise.
 5. **Update the user** in at most three bullets.
 
-Stop after `N` passes. If the user asked to continue "until confirmed", stop
-early once two consecutive passes make no material change, still capped at `N`.
+**Stopping:**
+- **Default (no fixed count given, or "until confirmed"):** stop at `N` passes,
+  or stop early once at least `min(3, N)` passes have run, two consecutive
+  passes make no material change, and the final pass is *End-to-end* (if the
+  triggering pass was not *End-to-end*, run *End-to-end* next and stop if it
+  also makes no material change, still capped at `N`). Cancel any remaining
+  scheduled job when stopping early.
+- **Explicit fixed count (e.g., "10 iterations", without "until confirmed"):**
+  run all `N` passes without early stopping; pass `N` is always *End-to-end*.
 
 ### 6. Deliver
 
-Report what changed (files and a one-line summary each), the verification
-results, any doc corrections, and open decisions. Then wait for approval before
-committing.
+Only after Step 5 finishes: report what changed (files and a one-line summary
+each), the verification results, any doc corrections, and open decisions. Then
+wait for approval before committing.
 
 ## Anti-patterns
 
+- Skipping Step 5 or collapsing multiple passes into one because the diff looks
+  small.
 - Implementing what the doc should have said instead of what it says, without
   fixing the doc.
 - Declaring success without running the project's own checks.
